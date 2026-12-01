@@ -291,7 +291,7 @@ function fakeHoja(options: { failUpload?: number; tracesEndpoint?: boolean } = {
 			return { status: 200, text: async () => JSON.stringify({ url: "/api/uploads/abc123.json", title: "t", contentType: "application/json" }) };
 		}
 		const body = JSON.parse(init.body);
-		return { status: 200, text: async () => JSON.stringify({ data: { attachmentCreate: { success: body.variables.input.issueId !== "NOPE-1", attachment: { id: "att-1", url: body.variables.input.url } } } }) };
+		return { status: 200, text: async () => JSON.stringify({ data: { attachmentCreate: { success: body.variables.input.taskId !== "NOPE-1" && !("issueId" in body.variables.input), attachment: { id: "att-1", url: body.variables.input.url } } } }) };
 	};
 	return { calls, fetchImpl };
 }
@@ -308,7 +308,8 @@ describe("upload", () => {
 		expect(JSON.parse(await file.text()).schema).toBe(TRACE_SCHEMA);
 		const attach = JSON.parse(hoja.calls[2].init.body);
 		expect(hoja.calls[2].url).toBe("https://h.example/graphql");
-		expect(attach.variables.input).toMatchObject({ issueId: "HOJA-1", url: "/api/uploads/abc123.json", subtitle: traceSubtitle(trace) });
+		expect(attach.variables.input).not.toHaveProperty("issueId");
+		expect(attach.variables.input).toMatchObject({ taskId: "HOJA-1", url: "/api/uploads/abc123.json", subtitle: traceSubtitle(trace) });
 		expect(attach.variables.input.title).toMatch(/\.trace\.json$/);
 		expect(result.attachmentId).toBe("att-1");
 	});
@@ -398,6 +399,7 @@ describe("runtime: a completed, linked task gets its trace attached", () => {
 describe("task-independent trace capture & correlation (HOJA-743)", () => {
 	it("extracts touched issues from Hoja write tools only, never read-only tools", () => {
 		expect(extractTouchedIssuesFromTool("mcp__hoja__hoja_commentCreate", { issueId: "HOJA-42", body: "done" }, '{"identifier":"HOJA-42"}')).toEqual(["HOJA-42"]);
+		expect(extractTouchedIssuesFromTool("mcp__hoja__hoja_commentCreate", { taskId: "HOJA-43", body: "done" })).toEqual(["HOJA-43"]);
 		expect(extractTouchedIssuesFromTool("mcp__hoja__hoja_commentCreate", { issueId: "uuid-1", body: "done" }, '{"commentCreate":{"comment":{"id":"c1","url":"https://h.example/e2e/issue/ENG-1#comment-c1"}}}')).toEqual(["ENG-1"]);
 		expect(extractTouchedIssuesFromTool("mcp__plugin_hoja_hoja-api__hoja_taskCreate", { title: "Bug" }, '{"taskCreate":{"success":true,"task":{"identifier":"HOJA-88"}}}')).toEqual(["HOJA-88"]);
 		expect(extractTouchedIssuesFromTool("mcp__hoja__hoja_issue", { id: "HOJA-99" }, '{"identifier":"HOJA-99"}')).toEqual([]);

@@ -90,7 +90,7 @@ function collectIdentifiers(value: unknown, out: Set<string>, depth = 0): void {
 	if (typeof value === "object") {
 		for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
 			if (
-				k === "identifier" || k === "issueId" || k === "id" || k === "url" ||
+				k === "identifier" || k === "taskId" || k === "issueId" || k === "id" || k === "url" ||
 				k === "issue" || k === "task" || k === "comment" || k === "decision" ||
 				/^(?:issue|task|comment|decision|attachment|githubLink)[A-Z]/.test(k)
 			) {
@@ -108,7 +108,7 @@ export function extractTouchedIssuesFromTool(rawTool: string, params: unknown, o
 	// Only check explicit issue identifier fields in params (never free-form description/body text).
 	if (op !== "Bash" && params && typeof params === "object") {
 		const p = params as Record<string, unknown>;
-		for (const key of ["issueId", "id", "identifier"]) {
+		for (const key of ["taskId", "issueId", "id", "identifier"]) {
 			if (typeof p[key] === "string") collectIdentifiers(p[key], found);
 		}
 	} else if (op === "Bash" && typeof (params as any)?.command === "string") {

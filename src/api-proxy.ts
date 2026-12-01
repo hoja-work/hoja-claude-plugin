@@ -93,6 +93,26 @@ export function hideBinding(tool: Json): Json {
 	return { ...tool, inputSchema: { ...tool.inputSchema, properties, ...(tool.inputSchema.$defs ? { $defs: defs } : {}) } };
 }
 
+/**
+ * ADR-007 P8 renamed every hosted tool's `issueId` argument to `taskId`; the server still folds `issueId` into
+ * `taskId` as a temporary, logged alias. A model working from an older tool list may still send `issueId`, so the
+ * proxy accepts it and forwards the canonical name: top level and inside `input`. A pair that disagrees is forwarded
+ * untouched, so the server refuses it instead of the proxy guessing. `acceptsTaskId` false (the tool's advertised
+ * schema has no `taskId`) leaves the arguments alone.
+ */
+export function canonicalTaskArgs(args: Json, acceptsTaskId = true): Json {
+	if (!acceptsTaskId || !args || typeof args !== "object") return args;
+	const fold = (part: Json): Json => {
+		if (!part || typeof part !== "object" || Array.isArray(part) || !("issueId" in part)) return part;
+		const { issueId, ...rest } = part;
+		if (issueId === undefined || issueId === null || issueId === "") return rest;
+		if (rest.taskId === undefined || rest.taskId === null || rest.taskId === "") return { ...rest, taskId: issueId };
+		return String(rest.taskId).trim() === String(issueId).trim() ? rest : part;
+	};
+	const out = fold(args);
+	return out.input && typeof out.input === "object" ? { ...out, input: fold(out.input) } : out;
+}
+
 export interface ProxyDeps { run?: RunCommand; ppid?: number; home?: string; hostName?: string }
 
 export function createProxy(env: Env = process.env, fetchImpl?: Fetch, credentials?: Credentials, pluginDataDir?: string, storageFetch?: HttpFetch, deps: ProxyDeps = {}) {
@@ -121,6 +141,8 @@ export function createProxy(env: Env = process.env, fetchImpl?: Fetch, credentia
 	const decisions = sessionDir ? new DecisionStore(sessionDir) : undefined;
 	/** One stable waiter id for every wait and take this process makes (the server remembers the take's holder). */
 	const waiterId = newWaiterId("tool");
+	/** Hosted tool name -> whether its advertised schema takes `taskId` (filled by tools/list). */
+	const takesTaskId = new Map<string, boolean>();
 	const bindingFor = (meta?: Json): Binding | undefined =>
 		collectBinding({ host, env: env as NodeJS.ProcessEnv, dataDir: sessionDir || undefined, meta, ppid: deps.ppid, run: deps.run, home: deps.home, hostName: deps.hostName });
 
@@ -139,7 +161,7 @@ export function createProxy(env: Env = process.env, fetchImpl?: Fetch, credentia
 		if (!binding || result?.isError) return result;
 		const id = decisionIdOf(text(result));
 		if (id && decisions) {
-			decisions.add({ id, sessionId: binding.sessionId, issueId: typeof args.issueId === "string" ? args.issueId : undefined, question: typeof args.question === "string" ? args.question.slice(0, 200) : undefined, transcriptPath: binding.transcriptPath });
+			decisions.add({ id, sessionId: binding.sessionId, issueId: typeof args.taskId === "string" ? args.taskId : typeof args.issueId === "string" ? args.issueId : undefined, question: typeof args.question === "string" ? args.question.slice(0, 200) : undefined, transcriptPath: binding.transcriptPath });
 			if (Array.isArray(result?.content)) result.content = [...result.content, { type: "text", text: BOUND_NOTE(id) }];
 		}
 		return result;
@@ -197,6 +219,10 @@ export function createProxy(env: Env = process.env, fetchImpl?: Fetch, credentia
 				const tools: Json[] = [];
 				let cursor: string | undefined;
 				do { const page = await upstream.send("tools/list", cursor ? { cursor } : {}, false, signal); tools.push(...(page?.tools ?? [])); cursor = page?.nextCursor; } while (cursor);
+				for (const t of tools) {
+					const props = t?.inputSchema?.properties;
+					if (props && typeof props === "object") takesTaskId.set(String(t?.name), !!props.taskId || !!props.input?.properties?.taskId);
+				}
 				return { tools: [ARTIFACT_UPLOAD_TOOL, DECISION_WAIT_TOOL, ...tools.map(hideBinding)] };
 			} catch { return { tools: [] }; }
 		}
@@ -207,6 +233,7 @@ export function createProxy(env: Env = process.env, fetchImpl?: Fetch, credentia
 				const name = String(params?.name ?? "");
 				if (name === ARTIFACT_UPLOAD_TOOL.name) return await runArtifactUpload(artifacts, params?.arguments ?? {});
 				if (name === DECISION_WAIT_TOOL.name) return await decisionWait(params, signal);
+				if (params?.arguments) params = { ...params, arguments: canonicalTaskArgs(params.arguments, takesTaskId.get(name) ?? true) };
 				let notes: string[] = [];
 				if (writesUserText(name) && params?.arguments) {
 					const rewritten = await rewriteLocalMedia(artifacts, params.arguments);
