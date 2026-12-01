@@ -124,7 +124,7 @@ export function createProxy(env: Env = process.env, fetchImpl?: Fetch, credentia
 	const bindingFor = (meta?: Json): Binding | undefined =>
 		collectBinding({ host, env: env as NodeJS.ProcessEnv, dataDir: sessionDir || undefined, meta, ppid: deps.ppid, run: deps.run, home: deps.home, hostName: deps.hostName });
 
-	/** hoja_taskDecisionCreate / hoja_issueDecisionCreate: strip any model-supplied binding, add the session's own. */
+	/** hoja_taskDecisionCreate: strip any model-supplied binding, add the session's own. */
 	async function createDecision(params: Json, signal?: AbortSignal): Promise<Json> {
 		const { binding: _ignored, ...args } = params?.arguments ?? {};
 		const binding = bindingFor(params?._meta);

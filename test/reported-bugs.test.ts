@@ -38,7 +38,7 @@ class FakeHoja {
 	comments: string[] = [];
 	async gql(query: string, variables?: any) {
 		this.mutations.push({ query, variables });
-		return { issueUpdate: { success: true } };
+		return { taskUpdate: { success: true } };
 	}
 	async resolve(project: string) {
 		return { teamId: "team-1", teamKey: "T", projectId: "proj-1", project, assigneeId: "user-1", assignee: "me", states: { todo: "st-todo", "in progress": "st-doing", done: "st-done" } };
