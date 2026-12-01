@@ -151,6 +151,8 @@ describe("proxy: binding injection and hoja_decisionWait", () => {
 		const proxy = createProxy({ HOJA_API_URL: "https://x.hoja.work/graphql", HOJA_TOKEN: "tok" }, upstream(calls), undefined, dir, undefined, { ppid: 4321, run: () => undefined, home: tmp("h-"), hostName: "box" });
 		const res = await proxy.handle("tools/call", { name: "hoja_taskDecisionCreate", arguments: { issueId: "HOJA-1", question: "Q?", binding: { sessionId: "evil", harnessPid: 1 } } });
 		const sent = calls.find(c => c.method === "tools/call").params.arguments;
+		expect(sent.taskId).toBe("HOJA-1");
+		expect(sent).not.toHaveProperty("issueId");
 		expect(sent.binding).toEqual({ harness: "claude", sessionId: "real-sess", transcriptPath: "/t.jsonl", host: "box", cwd: "/repo", permissionMode: "plan", harnessPid: 4321 });
 		expect(res.content.at(-1).text).toContain(`hoja_decisionWait({"id":"${ID}"})`);
 		expect(new DecisionStore(dir).get("real-sess", ID)).toMatchObject({ state: "open", issueId: "HOJA-1", transcriptPath: "/t.jsonl" });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, writeFileSync, appendFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createProxy, parseMessages, resolveMcpUrl, type Fetch } from "../src/api-proxy.ts";
+import { canonicalTaskArgs, createProxy, parseMessages, resolveMcpUrl, type Fetch } from "../src/api-proxy.ts";
 import { readTouchedIssues, recordActiveSession } from "../src/trace/touched.ts";
 import { canonicalToolName } from "../src/transcript.ts";
 import { createRuntime, hojaDoctor } from "../src/runtime.ts";
@@ -98,5 +98,18 @@ describe("/hoja:setup doctor", () => {
 		expect(lines).toContain("✓ hoja 1.0.1");
 		expect(lines).toContain("https://x.hoja.work/mcp");
 		expect(lines).not.toContain("s3cret");
+	});
+});
+
+describe("canonicalTaskArgs (ADR-007 P8)", () => {
+	it("forwards taskId for a deprecated issueId, top level and in input", () => {
+		expect(canonicalTaskArgs({ issueId: "HOJA-1", body: "x" })).toEqual({ taskId: "HOJA-1", body: "x" });
+		expect(canonicalTaskArgs({ input: { issueId: "HOJA-2" } })).toEqual({ input: { taskId: "HOJA-2" } });
+		expect(canonicalTaskArgs({ taskId: "HOJA-3", issueId: "HOJA-3" })).toEqual({ taskId: "HOJA-3" });
+	});
+	it("leaves a disagreeing pair for the server to refuse, and tools without taskId alone", () => {
+		expect(canonicalTaskArgs({ taskId: "HOJA-1", issueId: "HOJA-2" })).toEqual({ taskId: "HOJA-1", issueId: "HOJA-2" });
+		expect(canonicalTaskArgs({ issueId: "HOJA-1" }, false)).toEqual({ issueId: "HOJA-1" });
+		expect(canonicalTaskArgs({ taskId: "HOJA-1" })).toEqual({ taskId: "HOJA-1" });
 	});
 });

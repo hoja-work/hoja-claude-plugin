@@ -26,7 +26,8 @@ function fakeDeployment() {
 			const key = [...stored.keys()].find(k => k.startsWith(m[1]))!;
 			return { status: 200, text: async () => JSON.stringify({ id: m[1], url: `/api/uploads/${key}`, absoluteUrl: `https://acme.hoja.work/api/uploads/${key}`,
 				contentType: key.endsWith(".png") ? "image/png" : "video/mp4", size: stored.get(key)!.length,
-				...(body.issueId ? { attachment: { id: `att-${m[1]}`, title: body.title } } : {}) }) };
+				...(body.issueId !== undefined ? (() => { throw new Error("complete body sent the deprecated issueId"); })() : {}),
+				...(body.taskId ? { attachment: { id: `att-${m[1]}`, title: body.title } } : {}) }) };
 		}
 		return { status: 404, text: async () => "{}" };
 	};
@@ -63,6 +64,7 @@ describe("artifact uploads", () => {
 		const res = await runArtifactUpload(client, { paths: [shot, join(dir, "missing.png")], issueId: "HOJA-2" });
 		const body = JSON.parse(res.content[0].text);
 		expect(body.uploaded).toHaveLength(1);
+		expect(body.uploaded[0].attachmentId).toMatch(/^att-/);
 		expect(body.errors[0]).toContain("no such file");
 		expect(res.isError).toBeUndefined();
 	});
@@ -111,6 +113,8 @@ describe("artifact uploads", () => {
 		const res = await proxy.handle("tools/call", { name: "hoja_commentCreate", arguments: { issueId: "HOJA-4", body: `see ${shot}` } });
 		const forwarded = sent.find(b => b.method === "tools/call");
 		expect(forwarded.params.arguments.body).toBe("see ![shot.png](https://acme.hoja.work/api/uploads/blob1.png)");
+		expect(forwarded.params.arguments.taskId).toBe("HOJA-4");
+		expect(forwarded.params.arguments).not.toHaveProperty("issueId");
 		expect(res.content.at(-1).text).toContain("Uploaded");
 		const direct = dep.calls.find(c => c.url.endsWith("/api/uploads/direct"))!;
 		expect(direct.headers.authorization).toBe("Bearer tok");
