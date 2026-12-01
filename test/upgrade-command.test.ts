@@ -88,7 +88,7 @@ describe("/hoja:upgrade --file publishes one issue per ask", () => {
 	afterEach(() => { vi.restoreAllMocks(); });
 	class FakeHoja {
 		created: { title: string; description: string; state: string }[] = [];
-		async gql() { return { issueUpdate: { success: true } }; }
+		async gql() { return { taskUpdate: { success: true } }; }
 		async resolve(project: string) {
 			return { teamId: "team-1", teamKey: "T", projectId: "proj-1", project, assigneeId: "user-1", assignee: "me", states: { todo: "st-todo", "in progress": "st-doing", done: "st-done" } };
 		}
