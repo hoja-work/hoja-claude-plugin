@@ -72,7 +72,7 @@ Run `/hoja:setup` at any time to check your configuration.
 | **`TaskManage`** | Ordered, durable tasks with dependencies, sub-tasks, notes and 1–12 acceptance questions each. Completion is validated against the workspace and the session transcript. |
 | **Task gate** | Trebol's Swarm hook pipeline: blocks non-read-only tools without a focused task (`block`), or only nudges (`advise`). Also: the completion nudge, the task-maintenance nudge, the bare-`sleep` blocker and the stdin-conflict guard. |
 | **Auto-continue** | When a gate block ends the turn, Claude is sent back with exactly what to do, within the same bounded budget Trebol uses. |
-| **Hoja mode** | `hoja_list`, `hoja_get` and `hoja_project`, plus automatic publication: one Hoja issue per top-level task and one sub-issue per child of it (`hoja:"local"` keeps a step out), acceptance questions in the description, an evidence comment and Done on completion. |
+| **Hoja mode** | `hoja_list`, `hoja_get` and `hoja_project`, plus automatic publication: one Hoja issue per top-level task and one sub-issue per child of it (`hoja:"local"` keeps a step out), acceptance questions in the description, an evidence comment and Done on completion. A filed task and its completion comment also carry an HTML artifact brief (the checklist; the answers with their evidence), and a server that refuses the artifact, or predates it, gets the task or comment again without it. |
 | **Hosted Hoja API** | The workspace's full MCP API (70+ tools: issues, comments, decisions, projects, cycles) as a second server, `hoja-api`. Its **read** tools are exempt from the gate (see [Deviations from Trebol](#deviations-from-trebol)); its writes are gated and evidence-checked under the same names Trebol uses. |
 | **Session traces** | Every hook event is recorded; with the transcript and subagent transcripts it becomes a `hoja.trace/v1` JSON trace. Completing a task linked to an issue attaches the trace to that issue (see [Session traces](#session-traces)). |
 | **Commands** | `/hoja:tasks` (task board), `/hoja:hoja on\|off\|status` (Hoja mode for this chat), `/hoja:trace [upload [ISSUE]\|path]` (this session's trace), `/hoja:setup` (diagnostics). All are answered locally, with no model turn — and `hoja_setup` / `hoja_trace` are the tool fallbacks if a hook cannot run. |
@@ -335,7 +335,7 @@ Each one is covered by a test in `test/reported-bugs.test.ts`.
 ```bash
 git clone https://github.com/hoja-work/hoja-claude-plugin && cd hoja-claude-plugin
 npm ci
-npm run vendor:check   # 53 vendored files match vendor/MANIFEST.json (SHA-256)
+npm run vendor:check   # 55 vendored files match vendor/MANIFEST.json (SHA-256)
 npm test               # Trebol's own 25 suites, unmodified, plus the adapter, trace and Antigravity tests: 419 tests
 npm run validate       # claude plugin validate . (also passes with --strict)
 npm run eval           # live: the gate blocks an untasked write, the agent recovers, plain questions create no tasks, /hoja:upgrade splits a transcript
