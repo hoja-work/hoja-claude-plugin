@@ -105,8 +105,8 @@ describe("/hoja:upgrade --file publishes one issue per ask", () => {
 		async findIssueByMarker() { return undefined; }
 		async findIssueByIdentifier() { return undefined; }
 		async setState() {}
-		async setDescription(id: string, description: string) { this.created[Number(id.split("-")[1]) - 1].description = description; }
-		async comment() {}
+		async setDescription(id: string, description: string, _artifact: unknown) { this.created[Number(id.split("-")[1]) - 1].description = description; }
+		async comment(_id: string, _body: string, _artifact?: unknown) {}
 		invalidateCatalog() {}
 	}
 
